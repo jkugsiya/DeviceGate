@@ -217,6 +217,21 @@ and it deletes the account's saved login with no undo, so the dialog makes you t
 Turning `"full"` on also lets any program on the gateway machine reconfigure TeamClaude without a
 key. An `account.delete` audit row is written once TeamClaude confirms.
 
+**Banked resets.** Anthropic grants some accounts a few usage-limit resets, each clearing a spent
+limit early. `lib/pool-resets.ts` reads them from TeamClaude's `GET /teamclaude/resets` (TeamClaude
+1.1.31+), which returns what TeamClaude's routine usage probe last saw and sends nothing upstream.
+It is cached for 30 seconds like the quota. The overview shows each account's resets left and the
+soonest expiry. Its **Use** button calls `POST /teamclaude/resets/redeem` with
+`{ account, grantId }`. TeamClaude reads the account fresh, then claims. The dialog first shows
+what the reset clears and TeamClaude's warnings, such as the account not being at a limit (the
+reset would be wasted). After any spend, TeamClaude refuses another anywhere in the pool for an
+hour, so a retried request can't spend twice. The dialog shows that hold, and only a confirmed
+dialog that showed it sends `force: true`. A spend whose answer was lost is reported as uncertain,
+not failed, so you wait instead of retrying. Every attempt that may have spent a reset writes an
+`account.reset` audit row with the grant's name, never its id. Grant ids are spend handles, so they
+appear only on admin pages, never on the status page. TeamClaude's `autoRedeemResets` (off by
+default) can instead spend one by itself when the whole pool is out.
+
 TeamClaude learns an account's quota from traffic, or from `teamclaude probe`, which reads
 Anthropic's usage endpoint without spending quota. Without the probe, an idle account's figures go
 stale.

@@ -43,7 +43,8 @@ one used it. DeviceGate gives you:
   would have cost at API rates. Break it down by device, model and day, filter it, and bookmark or
   share the view as a URL.
 - **Subscription capacity at a glance.** The 5-hour and weekly utilization of every Claude account
-  TeamClaude holds, plus the total across them, read from TeamClaude's quota endpoint.
+  TeamClaude holds, plus the total across them, read from TeamClaude's quota endpoint. Banked
+  usage-limit resets show per account, and you can spend one from the admin (TeamClaude 1.1.31+).
 - **More than one subscription, if you need it.** When one plan isn't enough, sign TeamClaude in to
   more of your own accounts. It moves to the next one as an account nears its limit, and your
   devices keep working. See [More than one Claude account](#more-than-one-claude-account).
