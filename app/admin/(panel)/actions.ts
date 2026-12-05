@@ -18,6 +18,7 @@ import {
 import { createEnrollmentCode } from "@/lib/enrollment";
 import { audit } from "@/lib/audit";
 import { removeAccount, setAccountPaused } from "@/lib/pool-quota";
+import { redeemReset, UncertainRedeemError } from "@/lib/pool-resets";
 
 const id = z.uuid();
 const name = z.string().trim().min(1, "Name is required").max(60);
@@ -213,4 +214,43 @@ export async function removeAccountAction(account: string, _prev: FormResult): P
   audit(db(), actor, { action: "account.delete", targetType: "account", targetId: name });
   revalidatePath("/admin");
   return { ok: true, at: Date.now(), message: `${name} deleted` };
+}
+
+/**
+ * Spends one banked usage-limit reset on a TeamClaude account. There is no undo. `force` passes
+ * TeamClaude's one-hour hold after another spend, and is sent only when the dialog showed it.
+ */
+export async function redeemResetAction(
+  account: string,
+  grantId: string,
+  label: string | null,
+  force: boolean,
+  _prev: FormResult,
+): Promise<FormResult> {
+  const { actor } = await requireAdmin();
+  const input = z
+    .object({
+      account: z.string().trim().min(1).max(200),
+      // TeamClaude's own grant id shape.
+      grantId: z.string().regex(/^[a-z0-9_-]{1,40}$/),
+      label: z.string().max(100).nullable(),
+      force: z.boolean(),
+    })
+    .parse({ account, grantId, label, force });
+  // The grant id is a spend handle, so the audit log records the grant's name instead.
+  const record = (after: Record<string, unknown>) =>
+    audit(db(), actor, { action: "account.reset", targetType: "account", targetId: input.account, after: { grant: input.label, ...after } });
+  try {
+    const outcome = await redeemReset(input.account, input.grantId, input.force);
+    record(outcome);
+  } catch (err) {
+    if (err instanceof UncertainRedeemError) {
+      record({ uncertain: true });
+      revalidatePath("/admin");
+      return { error: `${err.message} Check the account's quota in a few minutes before trying again.` };
+    }
+    return { error: err instanceof Error ? err.message : "Could not spend the reset." };
+  }
+  revalidatePath("/admin");
+  return { ok: true, at: Date.now(), message: `Reset spent on ${input.account}` };
 }

@@ -206,7 +206,7 @@ export async function setAccountPaused(name: string, paused: boolean): Promise<v
   }
   if (res.ok) {
     // The next page view should show the change, not a 30-second-old reading.
-    delete cache.__poolQuota;
+    forgetPoolQuota();
     return;
   }
   if (res.status === 404) throw new Error("This TeamClaude can't pause accounts. Update it to 1.1.25 or newer.");
@@ -258,12 +258,17 @@ export async function removeAccount(name: string): Promise<void> {
   // In "read" mode the write tools aren't listed, so the call fails as an unknown tool.
   if (error) throw new Error(error.message.startsWith("Unknown tool") ? MCP_OFF : `TeamClaude: ${error.message}`);
   if (result?.isError) throw new Error(`TeamClaude: ${result.content?.[0]?.text ?? "the account wasn't deleted."}`);
-  delete cache.__poolQuota;
+  forgetPoolQuota();
 }
 
 const CACHE_MS = 30_000;
 // Shared by the admin and the public page, so page views never fan out into TeamClaude calls.
 const cache = globalThis as unknown as { __poolQuota?: { at: number; value: Promise<PoolQuota> } };
+
+/** Drops the cached reading, so the next page view shows a change made through TeamClaude. */
+export function forgetPoolQuota() {
+  delete cache.__poolQuota;
+}
 
 /**
  * Subscription capacity for the admin and status pages: TeamClaude's per-account view, or the

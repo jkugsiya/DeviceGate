@@ -23,6 +23,7 @@ import {
   createSetupCodeAction,
   deleteDeviceAction,
   type FormResult,
+  redeemResetAction,
   removeAccountAction,
   rotateTokenAction,
   setAccountPausedAction,
@@ -36,6 +37,7 @@ import {
 } from "../(panel)/actions";
 import { useActionToast } from "./action-feedback";
 import { SetupInstructions, TokenReveal } from "./token-reveal";
+import type { ResetGrant } from "@/lib/pool-resets";
 
 /** Field-level errors stay next to the form as well as in the toast, where they're easiest to act on. */
 function InlineError({ state }: { state: FormResult | TokenResult | SetupResult }) {
@@ -77,6 +79,7 @@ function ConfirmAction({
   description,
   confirmLabel,
   typeToConfirm,
+  children,
 }: {
   action: (prev: FormResult) => Promise<FormResult>;
   success: string;
@@ -86,6 +89,8 @@ function ConfirmAction({
   confirmLabel: string;
   /** Text you must type before confirming, for actions with no undo. */
   typeToConfirm?: string;
+  /** Extra detail shown under the description, such as warnings. */
+  children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -117,6 +122,7 @@ function ConfirmAction({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         {typeToConfirm && (
           <div className="space-y-1.5">
             <Label htmlFor="type-to-confirm">
@@ -418,5 +424,65 @@ export function AccountDelete({ name }: { name: string }) {
       confirmLabel="Delete account"
       typeToConfirm={name}
     />
+  );
+}
+
+// Anthropic's limit names, as a reset's `clears` and an account's exhausted limits use them.
+const LIMIT_NAME: Record<string, string> = {
+  five_hour: "the 5-hour limit",
+  seven_day: "the weekly limit",
+  seven_day_overage_included: "the Fable weekly limit",
+};
+const limitNames = (limits: string[]) => limits.map((l) => LIMIT_NAME[l] ?? l).join(", ");
+
+/** TeamClaude's warnings in plainer words. Anything unrecognised is shown as TeamClaude wrote it. */
+function resetWarning(w: string): string {
+  if (w.startsWith("not at a usage limit")) return "This account isn't at a usage limit. Anthropic may still take the reset, and it would be wasted.";
+  if (w === "no weekly limit is exhausted") return "No weekly limit is used up on this account.";
+  if (w.startsWith("does not clear ")) return `It doesn't clear ${limitNames(w.slice("does not clear ".length).split(", "))}, which this account is also at.`;
+  if (w === "upstream reports a reset cooldown") return "Anthropic reports a reset cooldown on this account, so it may refuse.";
+  if (w.startsWith("a reset landed")) return "A reset was spent in the pool within the last hour, or may have been. Make sure this account still needs one.";
+  return w;
+}
+
+/**
+ * Spends one banked reset on a TeamClaude account, after showing what it clears and anything that
+ * would waste it. `held` means TeamClaude's one-hour hold after another spend is running; the
+ * dialog then says so and the action overrides it.
+ */
+export function AccountResetButton({
+  account,
+  grant,
+  held,
+  label,
+}: {
+  account: string;
+  grant: ResetGrant;
+  held: boolean;
+  label: string;
+}) {
+  const what = grant.label ?? "A banked usage-limit reset";
+  const clears = grant.clears.length > 0 ? ` It clears ${limitNames(grant.clears)}.` : "";
+  return (
+    <ConfirmAction
+      action={redeemResetAction.bind(null, account, grant.id, grant.label, held)}
+      success={`Reset spent on ${account}`}
+      trigger={
+        <Button size="sm" variant="outline">
+          {label}
+        </Button>
+      }
+      title={`Spend a reset on ${account}?`}
+      description={`${what}.${clears} A spent reset can't be undone. Anthropic doesn't give it back.`}
+      confirmLabel="Spend reset"
+    >
+      {grant.warnings.length > 0 && (
+        <ul className="space-y-1.5 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+          {grant.warnings.map((w) => (
+            <li key={w}>{resetWarning(w)}</li>
+          ))}
+        </ul>
+      )}
+    </ConfirmAction>
   );
 }

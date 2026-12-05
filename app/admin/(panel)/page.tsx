@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { dashboardData } from "@/lib/admin-queries";
 import { poolQuota } from "@/lib/pool-quota";
+import { poolResets } from "@/lib/pool-resets";
 import { fmtAgo, fmtNumber, fmtTokens, fmtUsd } from "@/lib/format";
 import { TIME_ZONE } from "@/lib/timezone";
 import { Flash } from "../_components/flash";
@@ -53,7 +54,7 @@ function sortDevices(rows: DeviceRow[], sort: string, dir: "asc" | "desc"): Devi
 export default async function OverviewPage({ searchParams }: PageProps<"/admin">) {
   const params = await searchParams;
   const { devices: allDevices, totals, windows } = dashboardData();
-  const pool = await poolQuota();
+  const [pool, resets] = await Promise.all([poolQuota(), poolResets()]);
   const dir = one(params, "ddir") === "asc" ? "asc" : "desc";
   // Heaviest users first: this week's spend is what an admin opens the overview to check.
   const sort = one(params, "dsort") || "weekCost";
@@ -112,7 +113,7 @@ export default async function OverviewPage({ searchParams }: PageProps<"/admin">
           />
         </div>
 
-        <SubscriptionPool pool={pool} />
+        <SubscriptionPool pool={pool} resets={resets} />
       </div>
 
       <section className="space-y-3">

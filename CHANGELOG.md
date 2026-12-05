@@ -20,6 +20,10 @@ All notable changes to this project are documented here. The format follows
 - Delete button for each account on the admin overview, through the `remove_account` tool of
   TeamClaude's management endpoint. You type the account's name to confirm. TeamClaude only
   allows it with `"mcp": "full"` in the `proxy` section of `teamclaude.json`; the error says so.
+- Banked usage-limit resets on the admin overview: resets left and soonest expiry per account,
+  from TeamClaude's `GET /teamclaude/resets` (TeamClaude 1.1.31+), and a **Use** button that
+  spends one through `POST /teamclaude/resets/redeem`. The dialog shows what the reset clears
+  and anything that would waste it. Each spend is recorded in the audit log.
 - Default limits on a new **Limits** admin page. A device uses the default for every limit it
   leaves empty, and its own value replaces the default, higher or lower.
 - README section on running several of your own Claude accounts through TeamClaude, and on
