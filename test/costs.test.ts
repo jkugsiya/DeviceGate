@@ -41,7 +41,11 @@ function record(model: string | null, tokens: Partial<typeof noTokens>, costUsd:
     .run();
 }
 
-const costs = () => db.select({ model: usageEvents.model, cost: usageEvents.costUsd }).from(usageEvents).all();
+const costs = () =>
+  db
+    .select({ model: usageEvents.model, cost: usageEvents.costUsd, estimated: usageEvents.costEstimated })
+    .from(usageEvents)
+    .all();
 
 describe("priceRequests", () => {
   it("backfills requests recorded before costs existed", () => {
@@ -87,5 +91,18 @@ describe("priceRequests", () => {
     const run = priceRequests(db, "all");
     expect(run.priced).toBe(1);
     expect(costs()[0].cost).toBeCloseTo(5, 10);
+  });
+
+  it("estimates a model with no rate of its own, and settles it on a later run once it has one", () => {
+    record("claude-opus-9-1", { inputTokens: 1_000_000 });
+    const run = priceRequests(db, "missing");
+    expect(run.estimated.get("claude-opus-9-1")).toBe(1);
+    expect(costs()[0]).toMatchObject({ cost: 4, estimated: true });
+
+    // Stands in for adding the model to the table: same row, now an id that has its own rate.
+    db.update(usageEvents).set({ model: "claude-opus-5" }).run();
+    expect(priceRequests(db, "missing").priced).toBe(1);
+    expect(costs()[0]).toMatchObject({ cost: 5, estimated: false });
+    expect(priceRequests(db, "missing").scanned).toBe(0);
   });
 });

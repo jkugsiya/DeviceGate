@@ -1,6 +1,6 @@
 // Re-prices every recorded request from the current table in lib/pricing.ts, then reports what the
-// database holds per model. Run it after editing a rate, after adding a model the admin UI flagged
-// as "no price", or any time costs read as $0 and you want to know why.
+// database holds per model. Run it after editing a rate, or any time costs read as $0 and you want
+// to know why. A newly added model needs only a restart.
 // Usage: bun run recompute-costs
 import { costStatus, priceRequests } from "../lib/costs";
 import { db, migrateDb } from "../lib/db/client";
@@ -30,5 +30,8 @@ if (rows.length === 0) {
       `${missing} request(s) still have no cost. Those models are missing from lib/pricing.ts — add their\n` +
         `rates (see the "no price" column above) and run this again.`,
     );
+  }
+  for (const [model, n] of run.estimated) {
+    console.log(`${model}: ${n} request(s) use an estimated rate. Add its own to lib/pricing.ts.`);
   }
 }

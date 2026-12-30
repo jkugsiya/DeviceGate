@@ -90,7 +90,13 @@ export default async function UsagePage({ searchParams }: PageProps<"/admin/usag
         <StatCard
           label="Spend"
           value={fmtUsd(summary.cost)}
-          sub={summary.unpriced > 0 ? `${fmtNumber(summary.unpriced)} requests unpriced` : "All requests priced"}
+          sub={
+            summary.unpriced > 0
+              ? `${fmtNumber(summary.unpriced)} requests unpriced`
+              : summary.estimated > 0
+                ? `${fmtNumber(summary.estimated)} requests at an estimated rate`
+                : "All requests priced"
+          }
         />
         <StatCard
           label="Requests"

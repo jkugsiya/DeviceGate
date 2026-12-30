@@ -37,6 +37,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A newly launched model no longer shows as $0 and slips past spend limits. Until its own rate is
+  added, it is priced at the newest rate in its family and marked "≈" in the admin; the first
+  restart after the rate is added corrects those requests.
+- Claude Opus 5.6, Sonnet 5.6, Fable 5.2 and Mythos 5.2 are priced. Requests already recorded get
+  their cost on the next start, so devices that used them may find themselves over a spend limit.
+- Claude Sonnet 5.5 cache reads are priced at $0.10 per million tokens instead of $0.20. Run
+  `bun run recompute-costs` to correct past requests.
 - The 5-hour pool total no longer shows headroom while every account refuses requests. An
   account at its weekly limit used to count the 5-hour room it couldn't use; it now counts as
   used up until it can serve again, and the headline says "Used up" at 0%.

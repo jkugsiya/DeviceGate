@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakdownOf, costOf, ratesFor } from "../lib/pricing";
+import { breakdownOf, costOf, isEstimated, ratesFor } from "../lib/pricing";
 
 const usage = (u: Partial<Parameters<typeof costOf>[1]>) => ({
   input: 0,
@@ -23,10 +23,23 @@ describe("ratesFor", () => {
   it("never prices a newer point release at an older one's rate", () => {
     expect(ratesFor("claude-opus-5-5")).toEqual({ input: 4, output: 20, cacheWrite5m: 5, cacheWrite1h: 8, cacheRead: 0.2 });
     expect(ratesFor("claude-opus-5-20260301")?.input).toBe(5);
-    expect(ratesFor("claude-opus-5-7")).toBeNull();
   });
 
-  it("prices Fable 5.1 cache reads at 0.025x input", () => {
+  it("estimates an unlisted version from the newest one in its family, and says so", () => {
+    expect(ratesFor("claude-opus-9-1")).toEqual(ratesFor("claude-opus-5-6"));
+    expect(ratesFor("claude-haiku-9", 150_000)).toEqual(ratesFor("claude-haiku-5-5", 150_000));
+    expect(isEstimated("claude-opus-9-1")).toBe(true);
+    expect(isEstimated("claude-opus-5-6")).toBe(false);
+    expect(isEstimated("claude-haiku-4-5-20251001")).toBe(false);
+    expect(isEstimated("gpt-5")).toBe(false);
+  });
+
+  it("applies the reduced cache-read multipliers", () => {
+    expect(ratesFor("claude-opus-5-6")?.cacheRead).toBeCloseTo(0.2, 10);
+    expect(ratesFor("claude-sonnet-5-6")?.cacheRead).toBeCloseTo(0.1, 10);
+    expect(ratesFor("claude-sonnet-5-5")?.cacheRead).toBeCloseTo(0.1, 10);
+    expect(ratesFor("claude-sonnet-5")?.cacheRead).toBeCloseTo(0.2, 10);
+    expect(ratesFor("claude-fable-5-2")?.cacheRead).toBeCloseTo(0.2, 10);
     expect(ratesFor("claude-fable-5-1")?.cacheRead).toBe(0.25);
     expect(ratesFor("claude-fable-5")?.cacheRead).toBe(1);
   });

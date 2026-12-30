@@ -21,12 +21,18 @@ function ShareBar({ fraction }: { fraction: number }) {
   );
 }
 
+/** A cost in US$, marked "≈" when any of it was priced at a sibling model's rate. */
+export function Cost({ usd, estimated }: { usd: number | null; estimated: boolean }) {
+  if (!estimated) return <>{fmtUsd(usd)}</>;
+  return <span title="Estimated from the newest rate in this model's family">≈{fmtUsd(usd)}</span>;
+}
+
 /**
  * Cost for a group. A group is only "unpriced" when its model genuinely has no published rate —
  * otherwise the rows just haven't been priced yet, which is a different problem with a different fix.
  */
 function GroupCost({ row, model }: { row: BreakdownRow; model?: string }) {
-  if (row.unpriced === 0 || row.cost > 0) return <>{fmtUsd(row.cost)}</>;
+  if (row.unpriced === 0 || row.cost > 0) return <Cost usd={row.cost} estimated={row.estimated > 0} />;
   const known = model ? ratesFor(model) !== null : true;
   return <span className="text-muted-foreground">{known ? "not priced yet" : "no rate"}</span>;
 }
@@ -210,7 +216,7 @@ export function RequestsTable({
               <TableCell className="text-right font-mono tabular-nums">{fmtTokens(r.tokens)}</TableCell>
               {/* A refused request cost nothing; an unpriced one is unknown. Neither is "$0.00". */}
               <TableCell className="text-right font-mono tabular-nums">
-                {r.errorType ? <span className="text-muted-foreground">—</span> : fmtUsd(r.costUsd)}
+                {r.errorType ? <span className="text-muted-foreground">—</span> : <Cost usd={r.costUsd} estimated={r.costEstimated} />}
               </TableCell>
               <TableCell className="text-right font-mono tabular-nums">{(r.latencyMs / 1000).toFixed(1)}s</TableCell>
               <TableCell className="font-mono text-xs text-muted-foreground">{r.clientIp ?? "—"}</TableCell>

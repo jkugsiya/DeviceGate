@@ -128,6 +128,8 @@ export type UsageSummary = {
   cost: number;
   /** Requests whose model has no published rate, so their spend is missing from `cost`. */
   unpriced: number;
+  /** Requests in `cost` priced at a sibling version's rate, because their model has none yet. */
+  estimated: number;
   avgLatencyMs: number | null;
 };
 
@@ -147,6 +149,7 @@ export function usageSummary(f: UsageFilters): UsageSummary {
       tokens: sql<number>`coalesce(sum(${quotaTokens}), 0)`,
       cost: sql<number>`coalesce(sum(${costUsd}), 0)`,
       unpriced: sql<number>`coalesce(sum(case when ${usageEvents.costUsd} is null and ${billedTokens} > 0 then 1 else 0 end), 0)`,
+      estimated: sql<number>`coalesce(sum(${usageEvents.costEstimated}), 0)`,
       // Refusals return in about a millisecond and would drag the mean toward zero, so they sit
       // outside it. NULL (nothing to average) is reported as null rather than a misleading 0 ms.
       avgLatencyMs: sql<number | null>`avg(case when ${usageEvents.errorType} is null then ${usageEvents.latencyMs} end)`,
@@ -171,6 +174,7 @@ export type BreakdownRow = {
   tokens: number;
   cost: number;
   unpriced: number;
+  estimated: number;
 };
 
 const breakdownColumns = {
@@ -183,6 +187,7 @@ const breakdownColumns = {
   tokens: sql<number>`coalesce(sum(${quotaTokens}), 0)`,
   cost: sql<number>`coalesce(sum(${costUsd}), 0)`,
   unpriced: sql<number>`coalesce(sum(case when ${usageEvents.costUsd} is null and ${billedTokens} > 0 then 1 else 0 end), 0)`,
+  estimated: sql<number>`coalesce(sum(${usageEvents.costEstimated}), 0)`,
 };
 
 function breakdownOrder(sort: BreakdownSort, dir: SortDir, nameExpr: SQL): SQL {
@@ -316,6 +321,7 @@ export type RequestRow = {
   cacheRead: number;
   tokens: number;
   costUsd: number | null;
+  costEstimated: boolean;
   latencyMs: number;
   clientIp: string | null;
 };
@@ -368,6 +374,7 @@ export function listRequests(
       cacheRead: usageEvents.cacheReadTokens,
       tokens: sql<number>`${quotaTokens}`,
       costUsd: usageEvents.costUsd,
+      costEstimated: usageEvents.costEstimated,
       latencyMs: usageEvents.latencyMs,
       clientIp: usageEvents.clientIp,
     })

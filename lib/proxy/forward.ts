@@ -9,7 +9,7 @@ import { admit, countersFor, NOTHING_SPENT, type Release } from "../policy/count
 import { decide } from "../policy/decide";
 import { loadDevicePolicy, resolveModel } from "../policy/load";
 import { windowsAt } from "../policy/windows";
-import { costOf } from "../pricing";
+import { costOf, isEstimated } from "../pricing";
 import { withSubscriptionBetas } from "./betas";
 import { anthropicError } from "./errors";
 import { recordUpstreamQuota } from "./upstream-quota";
@@ -204,6 +204,7 @@ function recordUsage(device: AuthenticatedDevice, usage: Usage, meta: RecordMeta
           cacheCreation1hTokens: usage.cacheCreation1h,
           cacheReadTokens: usage.cacheRead,
           costUsd,
+          costEstimated: !!costUsd && isEstimated(meta.model),
           statusCode: meta.statusCode,
           errorType: meta.errorType ?? null,
           aborted: meta.aborted ?? false,

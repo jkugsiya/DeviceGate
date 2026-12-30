@@ -95,8 +95,10 @@ audit_events         id, ts, admin_user_id, action, target_type, target_id,
 
 - `usage_events` doubles as the request log. Prompt and response bodies are **never** stored.
 - `cost_usd` is the API-equivalent cost, priced at write time from `lib/pricing.ts`, so historical
-  rows keep the rate that applied then. NULL means the model has no published price, and the admin
-  UI flags it instead of counting it as free. `cache_creation_1h_tokens` is the part of a cache write
+  rows keep the rate that applied then. A model version missing from the table is priced at its
+  family's newest rate with `cost_estimated` set, and re-priced on the first boot after its own rate is
+  added. NULL means not even the family has a price, and the admin UI flags it instead of counting it
+  as free. `cache_creation_1h_tokens` is the part of a cache write
   that used a 1-hour TTL. Anthropic charges 2x input for it against 1.25x for the 5-minute default,
   so the two are tracked separately.
 - Models match by prefix (`claude-opus-` → `opus`, longest prefix wins), so new model versions are
@@ -170,8 +172,8 @@ Other routes:
   empty. A device's own value replaces the default, higher or lower. Each device still counts only
   its own usage; there is no combined cap across devices.
 - **Spend limits** use the same `cost_usd` the usage pages show (API-equivalent, from
-  `lib/pricing.ts`). A model with no published price counts as $0 toward them, so cap it with a
-  token limit or leave it off the device's allow-list.
+  `lib/pricing.ts`), estimates included. A model whose family has no price counts as $0 toward
+  them, so cap it with a token limit or leave it off the device's allow-list.
 - Local token counts ≠ subscription consumption. The admin shows upstream 5-hour and weekly
   utilization (read from response headers) **separately** from local per-device usage.
 

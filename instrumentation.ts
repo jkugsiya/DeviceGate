@@ -8,14 +8,17 @@ export async function register() {
     // Apply pending migrations before the server accepts requests.
     migrateDb(db());
 
-    // Price any request recorded before costs existed. Only touches rows with no cost yet, so
-    // this is a no-op on every boot after the first. `bun run recompute-costs` re-prices
-    // everything, which is what a rate change needs.
+    // Price requests that have no cost yet, and settle estimated ones whose model has since been
+    // given its own rate. A no-op otherwise. `bun run recompute-costs` re-prices everything,
+    // which is what a rate change needs.
     const { priceRequests } = await import("./lib/costs");
     const run = priceRequests(db(), "missing");
-    if (run.priced > 0) console.log(`[gateway] priced ${run.priced} request(s) recorded before cost tracking`);
+    if (run.priced > 0) console.log(`[gateway] priced ${run.priced} request(s) that had no final cost`);
     for (const [model, n] of run.unpriced) {
       console.warn(`[gateway] no price for ${model} (${n} request(s)) — add its rate to lib/pricing.ts`);
+    }
+    for (const [model, n] of run.estimated) {
+      console.warn(`[gateway] estimated price for ${model} (${n} request(s)) — add its rate to lib/pricing.ts`);
     }
   }
 }

@@ -321,8 +321,12 @@ already covers this traffic, so nothing is billed. The figure is there to compar
 one burning through your quota.
 
 Rates live in [`lib/pricing.ts`](lib/pricing.ts). Costs are computed when a request is recorded, so
-old rows keep the rate that applied at the time. After changing a rate, or adding a model the admin
-flags as "no price", run `bun run recompute-costs`.
+old rows keep the rate that applied at the time. After changing a rate, run `bun run recompute-costs`.
+
+A model released after your copy of the table is priced at the newest rate in its family, so it
+counts toward spend and limits from its first request. The admin marks those costs with "≈". Once
+the model's own rate is in the table (update DeviceGate, or add it yourself), the next restart
+corrects them.
 
 ### Status page
 

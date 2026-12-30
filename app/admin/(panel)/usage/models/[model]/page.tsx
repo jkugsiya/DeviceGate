@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { fmtNumber, fmtRate, fmtTokens, fmtUsd, modelLabel } from "@/lib/format";
-import { ratesFor } from "@/lib/pricing";
+import { isEstimated, ratesFor } from "@/lib/pricing";
 import {
   dailySeries,
   deviceOptions,
@@ -62,6 +62,13 @@ export default async function ModelUsagePage({ params: routeParams, searchParams
             <>
               {fmtRate(rates.input)} in · {fmtRate(rates.output)} out · {fmtRate(rates.cacheWrite5m)} cache write ·{" "}
               {fmtRate(rates.cacheRead)} cache read, per million tokens.
+              {isEstimated(model) && (
+                <>
+                  {" "}
+                  Estimated from the newest rate in this family; add this model&apos;s own to{" "}
+                  <code>lib/pricing.ts</code>.
+                </>
+              )}
             </>
           ) : (
             <>

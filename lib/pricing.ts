@@ -8,8 +8,9 @@
  * Rates are US$ per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing.
  * Only input and output are listed because Anthropic derives the cache rates from input: a
  * 5-minute cache write costs 1.25x input, a 1-hour write 2x, and a cache read 0.1x (the exceptions
- * are Opus 5.5 at 0.05x and Fable/Mythos 5.1 at 0.025x). ccusage and tokscale pull the same numbers from
- * LiteLLM's price feed at runtime; a table of this size is not worth a network dependency.
+ * are Opus and Sonnet 5.5/5.6 at 0.05x and Fable/Mythos 5.1/5.2 at 0.025x). ccusage and tokscale pull
+ * the same numbers from LiteLLM's price feed at runtime; a table of this size is not worth a network
+ * dependency. Until a new model's entry is added here, its family's newest rate stands in.
  */
 
 type Tier = { input: number; output: number };
@@ -25,10 +26,11 @@ type PriceEntry = {
 };
 
 // Keyed by model id; a dated id like `claude-opus-4-1-20250805` matches its undated key. A newer
-// point release never inherits an older one's price (`claude-opus-5-5` does not match
-// `claude-opus-5`): it stays unpriced, and the admin flags it, until its own entry is added here.
-// Listed newest first within each family; familyRates() relies on that order.
+// point release never matches an older one's key (`claude-opus-5-5` is not `claude-opus-5`): it is
+// priced as an estimate, and the admin flags it, until its own entry is added here.
+// Listed newest first within each family; familyEntry() relies on that order.
 const PRICES: Record<string, PriceEntry> = {
+  "claude-opus-5-6": { base: { input: 4, output: 20 }, cacheRead: 0.05 },
   "claude-opus-5-5": { base: { input: 4, output: 20 }, cacheRead: 0.05 },
   "claude-opus-5": { base: { input: 5, output: 25 } },
   "claude-opus-4-8": { base: { input: 5, output: 25 } },
@@ -37,7 +39,8 @@ const PRICES: Record<string, PriceEntry> = {
   "claude-opus-4-5": { base: { input: 5, output: 25 } },
   "claude-opus-4-1": { base: { input: 15, output: 75 } },
   "claude-opus-4": { base: { input: 15, output: 75 } },
-  "claude-sonnet-5-5": { base: { input: 2, output: 10 } },
+  "claude-sonnet-5-6": { base: { input: 2, output: 10 }, cacheRead: 0.05 },
+  "claude-sonnet-5-5": { base: { input: 2, output: 10 }, cacheRead: 0.05 },
   "claude-sonnet-5": { base: { input: 2, output: 10 } },
   "claude-sonnet-4-6": { base: { input: 3, output: 15 } },
   "claude-sonnet-4-5": { base: { input: 3, output: 15 }, long: { input: 6, output: 22.5 } },
@@ -45,8 +48,10 @@ const PRICES: Record<string, PriceEntry> = {
   "claude-haiku-5-5": { base: { input: 0.1, output: 0.5 }, long: { input: 0.5, output: 2.5 }, longAbove: 100_000 },
   "claude-haiku-4-5": { base: { input: 1, output: 5 } },
   "claude-haiku-3-5": { base: { input: 0.8, output: 4 } },
+  "claude-fable-5-2": { base: { input: 8, output: 40 }, cacheRead: 0.025 },
   "claude-fable-5-1": { base: { input: 10, output: 50 }, cacheRead: 0.025 },
   "claude-fable-5": { base: { input: 10, output: 50 } },
+  "claude-mythos-5-2": { base: { input: 8, output: 40 }, cacheRead: 0.025 },
   "claude-mythos-5-1": { base: { input: 10, output: 50 }, cacheRead: 0.025 },
   "claude-mythos-5": { base: { input: 10, output: 50 } },
 };
@@ -79,11 +84,29 @@ export type PricedUsage = {
 // would make it a different model. Dates (`-20250805`) and other suffixes are fine.
 const MINOR_VERSION = /^-\d{1,2}(?:-|$)/;
 
-function entryFor(model: string): PriceEntry | null {
+/** The model's own entry, or null when its version isn't listed. */
+function exactEntry(model: string): PriceEntry | null {
   for (const [key, entry] of Object.entries(PRICES)) {
     if (model.startsWith(key) && !MINOR_VERSION.test(model.slice(key.length))) return entry;
   }
   return null;
+}
+
+/** The newest listed entry whose key starts with `prefix` (`claude-opus-`). */
+function familyEntry(prefix: string): PriceEntry | null {
+  const key = Object.keys(PRICES).find((k) => k.startsWith(prefix));
+  return key ? PRICES[key] : null;
+}
+
+const FAMILY_PREFIX = /^claude-[a-z]+-/;
+
+/**
+ * True when the model has no rate of its own and is priced from the newest listed version of its
+ * family. That keeps a model launched after this table was last edited counting toward spend and
+ * limits from its first request; the figure is corrected once its entry is added.
+ */
+export function isEstimated(model: string | null | undefined): boolean {
+  return !!model && !exactEntry(model) && ratesFor(model) !== null;
 }
 
 function ratesFrom(tier: Tier, cacheRead: number): Rates {
@@ -97,13 +120,15 @@ function ratesFrom(tier: Tier, cacheRead: number): Rates {
 }
 
 /**
- * Rates that apply to a request, or null when the model isn't priced here. `promptTokens` picks
+ * Rates that apply to a request, or null when neither the model nor its family is listed here. An
+ * unlisted version gets its family's newest rate (see isEstimated). `promptTokens` picks
  * the long-context tier: Anthropic bills the whole request at the higher rate once the prompt
  * (input + cache reads + cache writes) passes the model's threshold (200K, or 100K on Haiku 5.5).
  */
 export function ratesFor(model: string | null | undefined, promptTokens = 0): Rates | null {
   if (!model) return null;
-  const entry = entryFor(model);
+  const family = FAMILY_PREFIX.exec(model)?.[0];
+  const entry = exactEntry(model) ?? (family ? familyEntry(family) : null);
   if (!entry) return null;
   const tier = entry.long && promptTokens > (entry.longAbove ?? LONG_CONTEXT_DEFAULT) ? entry.long : entry.base;
   return ratesFrom(tier, entry.cacheRead ?? CACHE_READ);
@@ -143,7 +168,6 @@ export function breakdownOf(model: string | null | undefined, u: PricedUsage): C
  * (`claude-opus-`). Entries above are listed newest first, so the first match is the current one.
  */
 export function familyRates(matchPrefix: string): Rates | null {
-  const key = Object.keys(PRICES).find((k) => k.startsWith(matchPrefix));
-  const entry = key ? PRICES[key] : null;
+  const entry = familyEntry(matchPrefix);
   return entry ? ratesFrom(entry.base, entry.cacheRead ?? CACHE_READ) : null;
 }

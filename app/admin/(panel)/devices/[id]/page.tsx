@@ -14,7 +14,7 @@ import { limitFields } from "../../../_components/limit-fields";
 import { one } from "../../../_components/query";
 import { StatCard } from "../../../_components/stats";
 import { UsageChart } from "../../../_components/usage-chart";
-import { BreakdownTable } from "../../../_components/usage-tables";
+import { BreakdownTable, Cost } from "../../../_components/usage-tables";
 
 /** Usage against its limit, with a bar once a limit exists to measure against. */
 function UsageStat({
@@ -233,7 +233,7 @@ export default async function DevicePage({ params, searchParams }: PageProps<"/a
                       {fmtTokens(r.cacheReadTokens)}
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums">
-                      {r.errorType ? <span className="text-muted-foreground">—</span> : fmtUsd(r.costUsd)}
+                      {r.errorType ? <span className="text-muted-foreground">—</span> : <Cost usd={r.costUsd} estimated={r.costEstimated} />}
                     </TableCell>
                     <TableCell className="text-right font-mono tabular-nums">{(r.latencyMs / 1000).toFixed(1)}s</TableCell>
                   </TableRow>

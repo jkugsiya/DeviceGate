@@ -107,6 +107,8 @@ export const usageEvents = sqliteTable(
     // What this request would have cost at Anthropic's public API rates; NULL when the model has
     // no published price. See lib/pricing.ts.
     costUsd: real("cost_usd"),
+    // The model had no rate of its own yet, so costUsd uses its family's newest one. Re-priced on boot.
+    costEstimated: integer("cost_estimated", { mode: "boolean" }).notNull().default(false),
     statusCode: integer("status_code").notNull(),
     // Gateway-side outcome when the request never reached upstream, e.g. MODEL_NOT_ALLOWED.
     errorType: text("error_type"),
